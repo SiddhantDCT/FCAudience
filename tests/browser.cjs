@@ -15,7 +15,7 @@ async function test() {
     if (process.argv[2]) {
       await p.context().setOffline(true);
       await p.setContent(fs.readFileSync(process.argv[2], "utf8"));
-    } else await p.goto("http://127.0.0.1:4173/");
+    } else await p.goto(process.env.TEST_URL || "http://127.0.0.1:4173/");
     const click = (s) => p.locator(s).first().click();
     const capture = async (name) => {
       if (process.env.SHOTS) {
@@ -29,6 +29,16 @@ async function test() {
     await p.waitForSelector(".option");
     assert.equal(await p.locator(".option").count(), 5);
     await capture("replay");
+    await click("#challenge");
+    for (let i = 0; i < 5; i++) {
+      await p.waitForSelector("#answers button");
+      assert.equal(await p.locator("#answers button").count(), 10);
+      await click("#answers button");
+      assert.match(await p.innerText("#roundResult"), /Graph AI picked/);
+      if (i < 4) await click("#morePlays");
+    }
+    assert.equal(await p.innerText("#morePlays"), "Play again");
+    await p.keyboard.press("Escape");
     await click("#highlights");
     await click("#reelNext");
     await click("#reelPrev");
@@ -91,6 +101,29 @@ async function test() {
     await click("#pickPlayer");
     await click('a[href="#models"]');
     await capture("models");
+    assert.match(await p.innerText("#metrics"), /1,121 PASSES/);
+    const startXG = await p.innerText("#liveXG");
+    await click("#bodyPart button:last-child");
+    assert.notEqual(await p.innerText("#liveXG"), startXG);
+    await p.focus("#shotLab");
+    const headerXG = await p.innerText("#liveXG");
+    await p.keyboard.press("ArrowRight");
+    assert.notEqual(await p.innerText("#liveXG"), headerXG);
+    assert(
+      await p.evaluate(() =>
+        match.shots.every(
+          (s) =>
+            Math.abs(
+              s.xg -
+                shotEstimate(
+                  Math.min(s.x, 1 - s.x) * 105,
+                  (s.y - 0.5) * 68,
+                  s.result.includes("HEAD"),
+                ).probability,
+            ) < 0.000051,
+        ),
+      ),
+    );
     await click("#miss");
     await p.waitForFunction(() => !!clip && page === "replay");
     assert(await p.evaluate(() => clip.ids[rank[0]] !== clip.target));
@@ -107,6 +140,12 @@ async function test() {
         if (width === 390) await capture("phone" + id);
       }
     }
+    await p.evaluate(() => {
+      location.hash = "replay/746";
+    });
+    await p.waitForFunction(
+      () => page === "replay" && !!clip && current === 745,
+    );
     const result = await p.evaluate(() => {
       const input = [
         [

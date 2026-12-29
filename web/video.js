@@ -252,22 +252,93 @@ function project([x, y], h) {
         (x * h[3] + y * h[4] + h[5]) / scale,
       ];
 }
+// Corrections are scoped to one temporary track in the current analysis.
+let reviewId = 0;
+const corrections = new Map();
+function reviewTracks() {
+  reviewId = 0;
+  corrections.clear();
+  const counts = new Map();
+  for (const row of videoRows)
+    for (const p of row.objects) {
+      if (p.ball) continue;
+      counts.set(p.id, (counts.get(p.id) || 0) + 1);
+    }
+  $("trackTools").hidden = !counts.size;
+  const track = $("trackId");
+  track.replaceChildren(new Option("All tracks", "0"));
+  [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .forEach(([id, n]) =>
+      track.add(new Option("#" + id + " · " + n + " frames", id)),
+    );
+  track.onchange = () => {
+    reviewId = +track.value;
+    $("override").disabled = !reviewId;
+    $("override").value = corrections.get(reviewId) ?? "auto";
+    if (reviewId) {
+      movie.pause();
+      const first = videoRows.find((r) =>
+        r.objects.some((p) => p.id === reviewId),
+      );
+      movie.currentTime = first.t;
+    }
+    overlay();
+  };
+  $("override").value = "auto";
+  $("override").disabled = true;
+  $("override").onchange = (e) => {
+    if (!reviewId) return;
+    if (e.target.value === "auto") corrections.delete(reviewId);
+    else corrections.set(reviewId, e.target.value);
+    overlay();
+  };
+}
+function trackColor(p) {
+  const corrected = corrections.get(p.id);
+  if (corrected === "exclude") return "#989ca5";
+  return p.ball ? "#fff" : Number(corrected ?? p.cluster) ? violet : lime;
+}
+function reviewPath(c, scale) {
+  if (!reviewId) return;
+  let prev, t;
+  for (const row of videoRows) {
+    const p = row.objects.find((q) => q.id === reviewId);
+    if (!p) continue;
+    const pos = scale(foot(p));
+    if (!pos) {
+      prev = null;
+      continue;
+    }
+    const past = row.t <= movie.currentTime + 0.001;
+    if (prev && row.t - t < 0.3)
+      line(
+        c,
+        prev,
+        pos,
+        past ? "white" : "#ffffff80",
+        c.canvas === mini ? 0.45 : 3,
+      );
+    dot(c, pos, c.canvas === mini ? 0.56 : 3.8, past ? "white" : trackColor(p));
+    prev = pos;
+    t = row.t;
+  }
+}
+
 function videoPitch() {
   const c = pitch(mini);
   pairs.forEach((pair, i) => {
     if (pair[1]) token(c, pair[1], i + 1, "white", 2.8);
   });
   if (!matrix) return;
+  reviewPath(c, (point) => {
+    const q = project(point, matrix);
+    return q && q[0] >= 0 && q[1] >= 0 && q[0] <= 105 && q[1] <= 68 ? q : null;
+  });
   for (const p of activeObjects()) {
     const pos = project(foot(p), matrix);
     if (pos && pos[0] >= 0 && pos[0] <= 105 && pos[1] >= 0 && pos[1] <= 68)
-      dot(
-        c,
-        pos,
-        p.ball ? 1 : 1.9,
-        p.ball ? "white" : p.cluster ? violet : lime,
-        "#101217",
-      );
+      dot(c, pos, p.ball ? 1 : 1.9, trackColor(p), "#101217");
   }
 }
 function activeObjects() {
@@ -288,13 +359,17 @@ function overlay() {
   c.lineWidth = 2;
   c.font = "bold 15px Arial";
   const objs = activeObjects();
+  reviewPath(c, ([x, y]) => [x * w, y * h]);
   for (const p of objs) {
-    c.fillStyle = c.strokeStyle = p.ball ? "#fff" : p.cluster ? violet : lime;
+    c.lineWidth = p.id === reviewId ? 4 : 2;
+    c.globalAlpha = reviewId && p.id !== reviewId ? 0.36 : 1;
+    c.fillStyle = c.strokeStyle = trackColor(p);
     c.strokeRect(p.x * w, p.y * h, p.w * w, p.h * h);
     c.fillRect(p.x * w, p.y * h - 18, 38, 18);
     c.fillStyle = "#111";
     c.fillText(p.ball ? "ball" : "#" + p.id, p.x * w + 2, p.y * h - 4);
   }
+  c.globalAlpha = 1;
   pairs.forEach(([[x, y]], i) => token(c, [x * w, y * h], i + 1, "white", 14));
   videoPitch();
   $("vStats").textContent = videoRows.length
@@ -333,6 +408,7 @@ async function analyze() {
   work.width = work.height = 416;
   const tracks = [];
   videoRows = [];
+  reviewTracks();
   for (const id of ["replace", "moviePlay", "scrub", "cal", "download"])
     $(id).disabled = true;
   $("detect").textContent = "Stop analysis";
@@ -365,6 +441,7 @@ async function analyze() {
       "Could not analyze the clip. Check browser WebAssembly support, video codec and model assets.";
   } finally {
     running = false;
+    reviewTracks();
     for (const id of ["replace", "moviePlay", "scrub", "cal"])
       $(id).disabled = false;
     $("download").disabled = !videoRows.length;
@@ -399,6 +476,7 @@ function videoControls() {
     sourceURL = URL.createObjectURL(file);
     movie.src = sourceURL;
     videoRows = [];
+    reviewTracks();
     pairs = [];
     matrix = null;
     calibrating = false;
@@ -482,12 +560,18 @@ function videoControls() {
           units: "normalized video xywh; optional pitch in metres",
           pairs,
           matrix,
+          trackEdits: Object.fromEntries(corrections),
           frames: videoRows.map((f) => ({
             t: f.t,
-            objects: f.objects.map((p) => ({
-              ...p,
-              pitch: matrix ? project(foot(p), matrix) : null,
-            })),
+            objects: f.objects
+              .filter((p) => corrections.get(p.id) !== "exclude")
+              .map((p) => ({
+                ...p,
+                cluster: corrections.has(p.id)
+                  ? Number(corrections.get(p.id))
+                  : p.cluster,
+                pitch: matrix ? project(foot(p), matrix) : null,
+              })),
           })),
         }),
       ],

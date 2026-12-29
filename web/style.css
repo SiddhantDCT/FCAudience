@@ -768,7 +768,7 @@ dialog p {
 }
 #metrics {
   display: grid;
-  grid-template-columns: 1.6fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 #metrics em {
@@ -1419,4 +1419,116 @@ dialog[open] {
     width: 100%;
     margin: 3px 0;
   }
+}
+
+#metrics .wide {
+  grid-column: 1/-1;
+}
+#metrics section {
+  min-width: 0;
+}
+#metrics b,
+.credit {
+  color: var(--lime);
+}
+#shotLab {
+  width: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  border-radius: 10px;
+}
+#bodyPart {
+  display: flex;
+  margin-top: 14px;
+}
+#bodyPart button {
+  flex: 1;
+}
+#metrics .eyebrow {
+  line-height: 1.5;
+}
+@media (max-width: 450px) {
+  #metrics table,
+  #metrics th:first-child,
+  #metrics td:first-child {
+    font-size: 11px;
+  }
+  footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+#challenge,
+#morePlays {
+  color: var(--lime);
+  background: #262e1f;
+  border: 1px solid #42552c;
+}
+#timeline > .row:first-child {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+#duel {
+  clear: both;
+}
+dialog:has(#duel) {
+  width: min(94vw, 700px);
+  max-height: 94dvh;
+}
+#quizField {
+  width: 100%;
+  cursor: crosshair;
+  border-radius: 9px;
+}
+#duel .tally {
+  font: 14px Mono;
+  color: var(--lime);
+  margin-top: 16px;
+}
+#answers {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 5px;
+  margin-top: 10px;
+}
+#answers button {
+  padding: 0;
+  font: 14px Mono;
+}
+#roundResult h3 {
+  margin-bottom: 10px;
+}
+@media (max-width: 680px) {
+  #answers {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  dialog:has(#duel) {
+    padding: 16px;
+  }
+  #duel .tally {
+    font-size: 11px;
+  }
+}
+@media (max-width: 520px) {
+  #timeline h3 {
+    width: 100%;
+    margin: 0;
+  }
+  #challenge,
+  #all {
+    font-size: 12px;
+  }
+}
+#trackTools {
+  border-top: 1px solid var(--line);
+  padding: 16px;
+}
+#trackTools .row {
+  margin: 12px 0;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-start;
+}
+#trackTools select {
+  max-width: 100%;
 }

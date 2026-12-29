@@ -114,7 +114,7 @@ function showShot(k) {
       s.result.toLowerCase().replaceAll("-", " · ") +
       " · " +
       s.xg.toFixed(2) +
-      " experimental xG",
+      " xG",
   );
   $("body").insertAdjacentHTML(
     "beforeend",
@@ -197,7 +197,7 @@ function analysisView() {
         ).length,
     ],
     [
-      "Experimental xG",
+      "Expected goals",
       (t) =>
         match.shots
           .filter((s) => s.team === t)
@@ -220,7 +220,7 @@ function analysisView() {
   $("summary").innerHTML +=
     "<p>" +
     pct(ctrl[2] / total) +
-    " unassigned. Proximity counts frames where a team has the nearest player within 2 m of an in-bounds ball.</p><p>Experimental xG uses distance and angle. Only 24 training shots were available. Treat this as a demonstration.</p>";
+    ' unassigned. Proximity counts frames where a team has the nearest player within 2 m of an in-bounds ball.</p><p>Expected goals estimates use distance, angle and shot type. <a class=credit href="#models">Try the shot model ↗</a></p>';
   $("leaders").innerHTML =
     '<div class="eyebrow">' +
     side.toUpperCase() +
@@ -307,45 +307,143 @@ function analysisControls() {
     analysisView();
   };
 }
+function shotEstimate(x, y, header) {
+  const distance = Math.hypot(x, y);
+  const angle = Math.atan2(7.32 * x, distance * distance - 3.66 ** 2);
+  const [bias, range, opening, body] = xg.weights;
+  const z =
+    bias + (range * distance) / 15 + opening * angle + body * Number(header);
+  return { distance, angle, probability: 1 / (1 + Math.exp(-z)) };
+}
+
+function shotLab() {
+  const canvas = $("shotLab"),
+    c = canvas.getContext("2d");
+  const parts = [...$("bodyPart").children];
+  let x = 91,
+    y = 30,
+    header = false;
+  function drawShot() {
+    x = Math.max(49, Math.min(104.5, x));
+    y = Math.max(15, Math.min(53, y));
+    const s = shotEstimate(105 - x, y - 34, header);
+    $("liveXG").textContent = s.probability.toFixed(3) + " xG";
+    $("geometry").textContent =
+      s.distance.toFixed(1) +
+      " m from goal · " +
+      ((180 * s.angle) / Math.PI).toFixed(1) +
+      "° opening · " +
+      pct(s.probability) +
+      " estimated scoring chance";
+    c.setTransform(15, 0, 0, 15, -48 * 15, -14 * 15);
+    c.drawImage(turf, -5, -3.5, 115, 75);
+    const point = [x, y],
+      left = [105, 30.34],
+      right = [105, 37.66];
+    const light = c.createLinearGradient(x, y, 105, 34);
+    light.addColorStop(0, lime + "18");
+    light.addColorStop(1, lime + "99");
+    c.fillStyle = light;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(...left);
+    c.lineTo(...right);
+    c.fill();
+    for (const post of [left, right]) {
+      line(c, point, post, lime, 0.15);
+      dot(c, post, 0.3, "white");
+    }
+    dot(c, point, 1.75, "#ffffff33", lime, 0.12);
+    dot(c, point, 0.88, "white", "#152119", 0.14);
+  }
+  function move(e) {
+    const rect = canvas.getBoundingClientRect();
+    x = 48 + (60 * (e.clientX - rect.left)) / rect.width;
+    y = 14 + (40 * (e.clientY - rect.top)) / rect.height;
+    drawShot();
+  }
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    move(e);
+  };
+  canvas.onpointermove = (e) => {
+    if (canvas.hasPointerCapture(e.pointerId)) move(e);
+  };
+  canvas.onkeydown = (e) => {
+    const delta = {
+      ArrowRight: [1, 0],
+      ArrowLeft: [-1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    }[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    x += delta[0];
+    y += delta[1];
+    drawShot();
+  };
+  parts.forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        header = !!i;
+        parts.forEach((el) => el.setAttribute("aria-pressed", el === b));
+        drawShot();
+      }),
+  );
+  drawShot();
+}
+function metricsTable(data, g, id, n) {
+  const rows = [
+    ["Nearest", data.nearest],
+    ["Logit", data.model],
+    ["Graph AI", g],
+  ];
+  return `<section class="card padded">
+    <div class="eyebrow">GAME 0${id} &nbsp; / &nbsp; ${n.toLocaleString("en-US")} PASSES</div>
+    <h2>${id === 2 ? "Replay match" : "Independent match"}</h2>
+    <table aria-label="Game ${id} receiver predictions">
+    <tr><th>Model</th><th>Top 1</th><th>Top 3</th><th>MRR</th></tr>
+    ${rows.map(([name, m]) => `<tr><td>${name}</td><td>${pct(m.top1)}</td><td>${pct(m.top3)}</td><td>${m.mrr.toFixed(3)}</td></tr>`).join("")}
+    </table>
+    <p><b>${Math.round(g.top1 * n)} correct first choices.</b> The graph picked the right receiver ${Math.round((g.top1 - data.model.top1) * n)} more times than logit.</p>
+    ${id === 2 ? '<button id="hit">See a hit ↗</button> <button id="miss">See a miss ↗</button>' : "<p>The same weights were applied to Game 3 without retraining. Only summary results are available for this match.</p>"}
+  </section>`;
+}
+
 function models() {
   const g = match.graph;
-  $("metrics").innerHTML =
-    '<div class="card padded"><div class="eyebrow">RECEIVER RANKING</div><h2>Three ways to read a pass</h2><p>Game 1 supplied ' +
-    report.train +
-    " training passes. All " +
-    report.test +
-    " passes from Game 2 were held out for testing. The model knows the passer and release time.</p><table><tr><th>Model</th><th>Top 1</th><th>Top 3</th><th>MRR</th></tr>" +
-    [
-      ["Nearest", report.nearest],
-      ["Logit", report.model],
-      ["Graph AI", g],
-    ]
-      .map(
-        ([n, m]) =>
-          "<tr><td>" +
-          n +
-          "</td><td>" +
-          pct(m.top1) +
-          "</td><td>" +
-          pct(m.top3) +
-          "</td><td>" +
-          m.mrr.toFixed(3) +
-          "</td></tr>",
-      )
-      .join("") +
-    '</table><p>Top 3 counts passes for which the receiver ranked first, second or third. Mean reciprocal rank averages one divided by rank. Player scores are relative weights, not calibrated odds.</p></div><div class="card padded"><div class="eyebrow">FIRST CHOICE CORRECT</div><em>' +
-    pct(g.top1) +
-    "</em><p>" +
-    Math.round(g.top1 * report.test) +
-    " of " +
-    report.test +
-    ' passes. A single held-out match cannot establish generalization to other competitions.</p><button id="hit">See a hit ↗</button> <button id="miss">See a miss ↗</button></div><div class="card padded"><div class="eyebrow">GRAPH ARCHITECTURE</div><h2>22 players, 110 edges</h2><canvas id="edges" width="920" height="600" aria-label="Nearest-neighbor edges from selected pass"></canvas><p>Each player receives learned messages from their five closest neighbors. A shared network combines relative distances, team membership, position and recent velocity. One head ranks the ten potential receivers using additional lane features. A second head corrects constant-velocity forecasts.</p><p>All inputs come from release and 0.4 seconds earlier. Later positions provide training targets and replay frames. Metrica supplies the tracking coordinates. Video lab is a separate detector experiment.</p></div><div class="card padded"><div class="eyebrow">1 SECOND FORECAST</div><em>' +
-    g.fde.toFixed(2) +
-    " m</em><p>Mean position error over tracked players at one second. Constant velocity scored " +
-    g.inertia.toFixed(2) +
-    " m and holding position scored " +
-    g.stationary.toFixed(2) +
-    ' m. Lower is better.</p><button id="runsDemo">Inspect forecasts ↗</button></div>';
+  $("metrics").innerHTML = `
+    ${metricsTable(report, g, 2, report.test)}
+    ${metricsTable(validation, validation.graph, 3, validation.used)}
+    <section class="card padded wide"><div class="eyebrow">RECEIVER RANKING</div>
+    <h2>What changed across matches?</h2>
+    <p>Given the passer and the moment of release, rank ten teammates. The graph trained on ${report.train} passes from Game 1. First-choice accuracy fell ${((g.top1 - validation.graph.top1) * 100).toFixed(1)} percentage points between tests. Two matches are too few to infer performance in a new league.</p>
+    <p>Top 3 counts the actual receiver among the first three picks. Mean reciprocal rank (MRR) averages one divided by the receiver’s rank. The scores measure relative preference and are uncalibrated.</p></section>
+    <section class="card padded">
+    <div class="eyebrow">GRAPH ARCHITECTURE</div><h2>22 players, 110 edges</h2>
+    <canvas id="edges" width="920" height="600" aria-label="Five nearest neighbors for each player in the selected pass"></canvas>
+    <p>Each player receives messages from their five closest neighbors. The network combines distances, team membership, position and velocity. One output ranks receivers using passing lanes. Another corrects constant-velocity forecasts.</p>
+    </section>
+    <section class="card padded"><div class="eyebrow">ONE-SECOND FORECAST</div><h2>How far off were the runs?</h2>
+    <table><tr><th>Mean error</th><th>Game 2</th><th>Game 3</th></tr>
+    <tr><td>Maintain speed¹</td><td>${g.inertia.toFixed(3)} m</td><td>${validation.inertia.toFixed(3)} m</td></tr>
+    <tr><td>Graph AI</td><td>${g.fde.toFixed(3)} m</td><td>${validation.fde.toFixed(3)} m</td></tr></table>
+    <p>¹ Continue in the same direction at the same speed. We measure the distance between the predicted and recorded position after one second, averaged over tracked players.</p>
+    <p>Only Metrica coordinates at release and 0.4 seconds earlier enter the model. Later positions supply training targets and replay frames. Video lab runs a separate detection experiment.</p>
+    <button id="runsDemo">Inspect forecasts ↗</button></section>
+    <section class="card padded"><div class="eyebrow">EXPECTED GOALS &nbsp; / &nbsp; INTERACTIVE</div>
+    <h2>Where would you shoot?</h2>
+    <p>Drag the ball or use arrow keys. Try the same shot as a header.</p>
+    <canvas id="shotLab" width="900" height="600" tabindex="0" aria-label="Shot position. Arrow keys move the ball one metre."></canvas>
+    <div class="switch" id="bodyPart"><button aria-pressed="true">Foot</button><button aria-pressed="false">Head / body</button></div>
+    </section>
+    <section class="card padded"><div class="eyebrow">SHOT QUALITY &nbsp; / &nbsp; LIVE ESTIMATE</div>
+    <em id="liveXG"></em><p id="geometry" role="status"></p>
+    <p>Logistic regression learned from ${xg.train.toLocaleString("en-US")} shots in ${xg.train_matches} English league matches. We tested it on another ${xg.test.toLocaleString("en-US")} shots across ${xg.test_matches} matches.</p>
+    <table><tr><th>Prediction</th><th>Brier score ↓</th></tr><tr><td>Training goal rate</td><td>${xg.base.toFixed(4)}</td></tr><tr><td>Shot model</td><td>${xg.brier.toFixed(4)}</td></tr></table>
+    <p>Lower scores mean less squared error. Defender pressure and keeper position are unknown. Estimates for Metrica are illustrative, since the data source and shot labels differ.</p>
+    <a class="credit" href="https://doi.org/10.6084/m9.figshare.7770599.v1">Wyscout events · Pappalardo &amp; Massucco ↗</a></section>`;
+  shotLab();
   function example(hit) {
     const ids = match.options
       .map((a, i) =>
@@ -519,3 +617,118 @@ function diagram() {
     ),
   );
 }
+
+// A separate blind review leaves the user's current replay and model untouched.
+async function challenge() {
+  explain("Beat the model", "Loading five random plays…");
+  const panel = document.createElement("div");
+  panel.id = "duel";
+  $("body").append(panel);
+  const ids = new Set();
+  while (ids.size < 5) {
+    const k = Math.floor(Math.random() * index.length);
+    if (k !== current) ids.add(k);
+  }
+  let rounds;
+  try {
+    rounds = await Promise.all(
+      [...ids].map(async (k) => ({
+        k,
+        play: (await load("plays/" + index[k][0]))[k],
+      })),
+    );
+  } catch {
+    if (panel.isConnected)
+      panel.textContent = "Could not load these plays. Close and try again.";
+    return;
+  }
+  if (!panel.isConnected || !modal.open) return;
+  $("body").querySelector("p").remove();
+  let i = 0,
+    human = 0,
+    ai = 0;
+  function show() {
+    const { play: c, k } = rounds[i];
+    const pos = startFrame(c),
+      color = sideColor(c.team),
+      rivals = sideColor(c.team === "Home" ? "Away" : "Home");
+    panel.innerHTML = `
+      <div class="row tally"><span>PASS ${i + 1} / 5</span><strong id="duelScore"></strong></div>
+      <p>${c.team} #${c.ids[0]} is passing, attacking ${c.direction > 0 ? "right" : "left"}. Pick a teammate on the pitch or below.</p>
+      <canvas id="quizField" width="1150" height="750"></canvas>
+      <div id="answers"></div><div id="roundResult" role="status"></div>`;
+    const canvas = $("quizField");
+    const score = () =>
+      ($("duelScore").textContent = "YOU  " + human + "   /   GRAPH  " + ai);
+    score();
+    function paint(pick) {
+      const ctx = pitch(canvas);
+      if (pick) {
+        const end = c.ids.indexOf(c.target);
+        if (pick !== end)
+          line(ctx, pos[0], pos[pick], "#ff9186", 0.54, [1.3, 0.7]);
+        arrow(ctx, pos[0], pos[end], "white", 0.56);
+        dot(ctx, pos[end], 3.7, "#fff2", "white", 0.4);
+      }
+      dot(ctx, pos[0], 3.2, "#fff2", "white", 0.35);
+      for (let n = 21; n >= 0; n--)
+        token(
+          ctx,
+          pos[n],
+          c.ids[n],
+          n < 11 ? color : rivals,
+          n < 11 ? 2.15 : 1.8,
+        );
+    }
+    paint();
+    if (!limited)
+      canvas.animate(
+        [
+          { opacity: 0.2, translate: "0 8px" },
+          { opacity: 1, translate: "none" },
+        ],
+        { duration: 330 },
+      );
+    let chosen = false;
+    function guess(n) {
+      if (chosen) return;
+      chosen = true;
+      const v = match.options[k],
+        best = c.ids[1 + v.indexOf(Math.max(...v))];
+      const hit = c.ids[n] === c.target;
+      human += Number(hit);
+      ai += Number(best === c.target);
+      score();
+      paint(n);
+      $("answers").hidden = true;
+      const result = $("roundResult");
+      result.innerHTML = `<p><b>${hit ? "Correct!" : "Received by #" + c.target + "."}</b> You picked #${c.ids[n]}. Graph AI picked #${best}.</p>
+      ${i === 4 ? "<h3>" + (human === ai ? "A draw" : human > ai ? "You win!" : "Graph AI wins") + "</h3>" : ""}
+      <div class="row"><button id="reviewRound">Review #${k + 1} ↗</button><button id="morePlays">${i === 4 ? "Play again" : "Next pass →"}</button></div>`;
+      $("reviewRound").onclick = () => openPass(k);
+      $("morePlays").onclick = () => (++i === 5 ? challenge() : show());
+      $("morePlays").focus({ preventScroll: true });
+    }
+    canvas.onclick = (e) => {
+      const p = [
+        (115 * e.offsetX) / canvas.clientWidth - 5,
+        (75 * e.offsetY) / canvas.clientHeight - 3.5,
+      ];
+      const n = pos.slice(1, 11).map((q) => dist(p, q));
+      if (Math.min(...n) < 4.2) guess(n.indexOf(Math.min(...n)) + 1);
+    };
+    c.ids
+      .slice(1, 11)
+      .map((id, j) => [id, j + 1])
+      .sort((a, b) => a[0] - b[0])
+      .forEach(([id, j]) => {
+        const b = document.createElement("button");
+        b.textContent = "#" + id;
+        b.style.color = color;
+        b.onclick = () => guess(j);
+        $("answers").append(b);
+      });
+  }
+  show();
+}
+$("challenge").onclick = challenge;

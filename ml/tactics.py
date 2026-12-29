@@ -1,7 +1,9 @@
 """Match-wide occupancy, per-player movement and a conservative possession proxy."""
 
 import numpy as np
-from train import load
+import json
+from train import ROOT, load
+from shots import predict
 
 
 def aggregate():
@@ -39,29 +41,12 @@ def aggregate():
     )
 
 
-def finish(learning, shots):
-    """An intentionally small, regularized shot baseline, fit on Game 1 only."""
-    from scipy.special import expit
-    from scipy.optimize import minimize
-
-    def design(rows):
-        x = np.array([min(p["x"], 1 - p["x"]) * 105 for p in rows])
-        y = np.array([(p["y"] - 0.5) * 68 for p in rows])
-        angle = np.arctan2(7.32 * x, x * x + y * y - 3.66**2)
-        return np.stack([np.ones_like(x), np.hypot(x, y) / 15, angle], axis=1)
-
-    a = design(learning)
-    y = np.array([int(p["result"].endswith("GOAL")) for p in learning])
-
-    def loss(w):
-        return (np.logaddexp(0, a @ w) - y * (a @ w)).sum() + 0.5 * w[1:] @ w[1:]
-
-    opt = minimize(loss, np.zeros(3))
-    if not opt.success:
-        raise RuntimeError(opt.message)
+def finish(shots):
+    """Score Metrica attempts from the separate Wyscout model and attach replays."""
+    coefficients = json.loads((ROOT / "web/xg.json").read_text())["weights"]
     _, ball, tracks = load(2)
-    for shot, xg in zip(shots, expit(design(shots) @ opt.x)):
-        shot["xg"] = round(float(xg), 4)
+    for shot in shots:
+        shot["xg"] = round(predict(shot, coefficients), 4)
         i = round(shot["time"] * 25) - 1
         ids = [n for n, (_, xy) in tracks.items() if np.isfinite(xy[i]).all()]
         shot["ids"] = ids

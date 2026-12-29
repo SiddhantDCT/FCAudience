@@ -61,3 +61,30 @@ class GraphTests(unittest.TestCase):
             self.assertTrue(0 < s["duration"] <= 3)
             self.assertEqual(len(s["frames"]), 41)
             self.assertIn(s["player"], s["ids"])
+
+
+class HoldoutTests(unittest.TestCase):
+    def test_frozen_model_report(self):
+        data = json.loads((ROOT / "web/validation.json").read_text())
+        self.assertEqual(data["used"], data["total"])
+        self.assertEqual(data["used"], 1121)
+        for method, hits in [("nearest", 325), ("model", 430), ("graph", 555)]:
+            result = data[method]
+            self.assertAlmostEqual(result["top1"] * data["used"], hits)
+            self.assertTrue(result["top1"] <= result["top3"] <= 1)
+            self.assertTrue(result["top1"] <= result["mrr"] <= 1)
+        self.assertTrue(0 < data["fde"] < data["inertia"])
+
+    def test_shot_model(self):
+        from shots import predict
+
+        report = json.loads((ROOT / "web/xg.json").read_text())
+        self.assertEqual(report["train_matches"] + report["test_matches"], 380)
+        self.assertEqual(report["train"] + report["test"], 8451)
+        self.assertTrue(0 < report["brier"] < report["base"] < 1)
+        data = json.loads((ROOT / "web/match.json").read_text())
+        for shot in data["shots"]:
+            actual = predict(shot, report["weights"])
+            self.assertAlmostEqual(shot["xg"], actual, delta=0.000051)
+            mirror = dict(shot, x=1 - shot["x"], y=1 - shot["y"])
+            self.assertAlmostEqual(actual, predict(mirror, report["weights"]))

@@ -35,7 +35,14 @@ def bundle():
     doc = re.sub(r'<script src="([^"]+)"></script>', capture, doc)
     files = [
         web / name
-        for name in ["weights.json", "report.json", "match.json", "index.json"]
+        for name in [
+            "weights.json",
+            "report.json",
+            "match.json",
+            "index.json",
+            "validation.json",
+            "xg.json",
+        ]
     ] + sorted((web / "plays").glob("*.json"))
     data = {
         p.relative_to(web).with_suffix("").as_posix(): json.loads(p.read_text())

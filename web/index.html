@@ -4,7 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#0b0d10" />
-    <link rel="icon" href="data:," />
+    <meta
+      name="description"
+      content="Predict the next pass, move defenders and test a graph neural network on real football tracking data. Explore 964 plays in your browser."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 40'%3E%3Cpath fill='%23c0fb54' d='M1 36 16 4h30l-4 8H21L10 36zm14 0 9-20h16l-4 8H29l-5 12z'/%3E%3C/svg%3E"
+    />
     <title>FCAudience AI — Match intelligence</title>
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -177,6 +184,7 @@
               <span>Home</span><span>Away</span
               ><span><i data-icon="circle-dot"></i> Goal</span>
             </div>
+            <button id="challenge">Beat the model</button>
             <button id="all">
               All passes <i data-icon="arrow-up-right"></i>
             </button>
@@ -249,6 +257,27 @@
               For best results use a clear side view with visible pitch
               markings.
             </p>
+            <section id="trackTools" hidden>
+              <div class="eyebrow">REVIEW TRACKS</div>
+              <div class="row">
+                <select id="trackId" aria-label="Review a person"></select>
+                <select
+                  id="override"
+                  aria-label="Correct selected track"
+                  disabled
+                >
+                  <option value="auto">Auto group</option>
+                  <option value="0">Lime group</option>
+                  <option value="1">Purple group</option>
+                  <option value="exclude">Exclude</option>
+                </select>
+              </div>
+              <p>
+                Choose an ID to see its path. Corrections apply to the whole
+                track. Excluded tracks appear in gray and are omitted from the
+                export.
+              </p>
+            </section>
           </section>
           <aside class="card padded">
             <div class="eyebrow">COMPUTER VISION</div>
@@ -276,7 +305,7 @@
       <article id="models" hidden>
         <div class="heading row">
           <h1>Model report</h1>
-          <span class="meta">TRAIN 01 &nbsp; / &nbsp; TEST 02</span>
+          <span class="meta">TRAIN 01 &nbsp; / &nbsp; TEST 02 + 03</span>
         </div>
         <div id="metrics"></div>
       </article>
@@ -287,10 +316,10 @@
             >Metrica Sports ↗</a
           >
         </div>
-        <a
-          href="https://github.com/SiddhantDCT/FCAudience/tree/feature/fcaudience-ai"
-          >View source ↗</a
+        <a href="https://github.com/SiddhantDCT/FCAudience/releases/latest"
+          >Download offline ↗</a
         >
+        <a href="https://github.com/SiddhantDCT/FCAudience">View source ↗</a>
       </footer>
     </main>
     <dialog id="modal">

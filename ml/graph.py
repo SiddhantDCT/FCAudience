@@ -13,6 +13,10 @@ from train import ROOT, source, examples, score
 def batch(game):
     frames = []
     x, y, _, _ = examples(game, frames)
+    return tensors(x, y, frames)
+
+
+def tensors(x, y, frames):
     current, past, future, attack = map(np.array, zip(*frames))
     # Rotate so that the team in possession always attacks right.
     sign = attack[:, None, None]
@@ -147,7 +151,7 @@ def main():
     summary["links"] = links
     summary.update(
         graph=result,
-        shots=finish(shots(1), shots(2)),
+        shots=finish(shots(2)),
         options=probs.round(6).astype(float).round(6).tolist(),
         runs=shifts.astype(float).round(2).tolist(),
     )

@@ -30,6 +30,8 @@ let weights,
   index,
   match,
   report,
+  validation,
+  xg,
   page,
   clip,
   current = 164,
@@ -94,7 +96,18 @@ function go() {
   pause();
   $("movie").pause();
   document.body.classList.remove("cinema");
-  page = location.hash.slice(1);
+  const [route, pass] = location.hash.slice(1).split("/");
+  page = route;
+  if (
+    route === "replay" &&
+    Number.isInteger(+pass) &&
+    +pass >= 1 &&
+    +pass <= index.length &&
+    current !== +pass - 1
+  ) {
+    if (!tokenId) current = +pass - 1;
+    else select(+pass - 1);
+  }
   if (!["match", "models", "video", "replay"].includes(page)) page = "replay";
   document
     .querySelectorAll("article")
@@ -309,6 +322,12 @@ async function select(k, animate = true) {
     const group = await load("plays/" + index[current][0]);
     if (id !== tokenId) return;
     clip = group[current];
+    if (page === "models") diagram();
+    if (page === "replay" && /^https?:$/.test(location.protocol)) {
+      try {
+        history.replaceState(null, "", "#replay/" + (current + 1));
+      } catch {}
+    }
     $("ranking").style.setProperty("--side", sideColor(clip.team));
     $("passer").innerHTML =
       "<i></i>" +
@@ -548,8 +567,8 @@ function controls() {
   };
 }
 async function init() {
-  [weights, index, report, match] = await Promise.all(
-    ["weights", "index", "report", "match"].map(load),
+  [weights, index, report, match, validation, xg] = await Promise.all(
+    ["weights", "index", "report", "match", "validation", "xg"].map(load),
   );
   span = Math.ceil(index.at(-1)[1] / 60) * 60;
   $("loading").hidden = true;
