@@ -1,0 +1,6 @@
+web/vision/* linguist-vendored
+web/icons.js linguist-vendored
+web/plays/*.json linguist-generated -diff
+web/weights.json linguist-generated -diff
+web/match.json linguist-generated -diff
+web/index.json linguist-generated -diff

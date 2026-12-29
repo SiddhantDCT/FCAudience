@@ -81,7 +81,7 @@ def features(origin, candidates, previous, opponents, direction):
     )
 
 
-def examples(game):
+def examples(game, graphs=None):
     meta, ball, tracks = load(game)
     scale = np.array([105, 68])
     with source(game, "EventsData").open() as f:
@@ -121,6 +121,11 @@ def examples(game):
             xy(rivals, i),
             direction,
         )
+        if graphs is not None:
+            players = [sender] + mates + rivals
+            graphs.append(
+                (xy(players, i), xy(players, i - 10), xy(players, i + 25), direction)
+            )
         clip = None
         if game == 2:
             ids = [sender] + mates + rivals
@@ -129,12 +134,15 @@ def examples(game):
                 if meta[k, 0] != meta[i, 0]:
                     continue
                 points = np.vstack([xy(ids, k), ball[k] * scale])
+                # Preserve the original precision for both graph inputs. Centimetre
+                # rounding can change nearest-neighbour membership in tight clusters.
+                digits = 6 if k in (i - 10, i) else 2
                 frames.append(
                     [
                         round((k - i) / 25, 2),
                         *[
                             (
-                                [round(float(a), 2), round(float(b), 2)]
+                                [round(float(a), digits), round(float(b), digits)]
                                 if np.isfinite([a, b]).all()
                                 else None
                             )

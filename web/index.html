@@ -2,107 +2,308 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Pass Explorer · FCAudience AI</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0b0d10" />
+    <link rel="icon" href="data:," />
+    <title>FCAudience AI — Match intelligence</title>
     <link rel="stylesheet" href="style.css" />
-    <script src="app.js" defer></script>
   </head>
   <body>
     <header>
-      <nav>
-        <div class="brand">
-          <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-            <rect width="36" height="36" rx="10" fill="#d3fb72" />
+      <nav class="wrap">
+        <a class="brand" href="#replay" aria-label="FCAudience AI home"
+          ><svg width="43" height="38" viewBox="0 0 46 40" aria-hidden="true">
             <path
-              d="M7 26L14 10H30L27 16H18L17 19H24L22 24H14L13 26Z"
-              fill="#132323"
+              fill="currentColor"
+              d="M1 36 16 4h30l-4 8H21L10 36zm14 0 9-20h16l-4 8H29l-5 12z"
             /></svg
-          >FCAudience <em>AI</em>
+          >FCAUDIENCE <b>AI</b></a
+        >
+        <div id="tabs">
+          <a href="#replay"><i data-icon="scan-line"></i>Replay</a
+          ><a href="#match"><i data-icon="chart-column"></i>Match analysis</a
+          ><a href="#video"><i data-icon="video"></i>Video lab</a
+          ><a href="#models"><i data-icon="network"></i>Models</a>
         </div>
-        <button id="report">Model report ↗</button>
+        <div class="tools">
+          <button id="motion" title="Reduce motion" aria-label="Reduce motion">
+            <i data-icon="zap"></i></button
+          ><button id="full" title="Fullscreen" aria-label="Fullscreen">
+            <i data-icon="maximize"></i></button
+          ><button
+            id="help"
+            title="Help and shortcuts"
+            aria-label="Help and shortcuts"
+          >
+            <i data-icon="circle-help"></i>
+          </button>
+        </div>
       </nav>
     </header>
-    <main>
-      <div class="heading">
-        <div>
-          <small>METRICA SPORTS &nbsp; / &nbsp; GAME 02</small>
-          <h1>Pass explorer</h1>
-        </div>
-        <div class="picker">
-          <button id="prev" aria-label="Previous pass">←</button
-          ><select id="passes" aria-label="Choose pass"></select
-          ><button id="next" aria-label="Next pass">→</button
-          ><button id="random">Shuffle</button>
-        </div>
-      </div>
-      <div class="grid">
-        <section class="board">
-          <div class="row match">
-            <div class="legend"><i></i>Home <i class="away"></i>Away</div>
-            <span id="clock"></span
-            ><label
-              ><input id="routes" type="checkbox" checked /> Pass lanes</label
+    <main class="wrap">
+      <div id="loading" role="status">Loading tracking data…</div>
+      <article id="replay" hidden>
+        <div class="heading row">
+          <div class="row headlabel">
+            <h1>Pass explorer</h1>
+            <span class="meta">GAME 02 <b>/</b> METRICA SPORTS</span>
+          </div>
+          <div class="picker row">
+            <button
+              id="highlights"
+              title="Play goal reel"
+              aria-label="Play goal reel"
             >
+              <i data-icon="clapperboard"></i><span>Goal reel</span>
+            </button>
+            <button id="prev" aria-label="Previous pass">
+              <i data-icon="chevron-left"></i>
+            </button>
+            <button id="choose">
+              Pass <span id="passid"></span><i data-icon="chevron-down"></i>
+            </button>
+            <button id="next" aria-label="Next pass">
+              <i data-icon="chevron-right"></i>
+            </button>
+            <button id="random"><i data-icon="shuffle"></i> Shuffle</button>
           </div>
-          <canvas
-            width="1808"
-            height="1216"
-            aria-label="Tracking replay of both teams. Dashed lines show the top three ranked options at release."
-          ></canvas>
-          <div class="row player">
-            <button id="play" aria-label="Play replay">▶︎</button
-            ><span id="offset"></span
-            ><input
-              id="seek"
-              aria-label="Replay position"
-              type="range"
-              step=".01"
-            /><select id="speed" aria-label="Playback speed">
-              <option value=".25">0.25×</option>
-              <option value=".5">0.5×</option>
-              <option value="1" selected>1×</option>
-              <option value="2">2×</option></select
-            ><button id="reset">At pass</button>
-          </div>
-        </section>
-        <aside>
-          <div class="panel">
-            <small id="passer"></small>
-            <h2>Who receives it?</h2>
-            <p id="description">
-              The model ranks 10 teammates using their positions and movement at
-              release.
-            </p>
+        </div>
+        <div class="grid">
+          <section class="board card">
+            <div class="boardtop row">
+              <div class="score row">
+                <span id="home"></span><strong>Home</strong><b id="tally"></b
+                ><strong>Away</strong><span id="away"></span
+                ><span id="clock"></span>
+              </div>
+              <div class="tools">
+                <button id="simulate">
+                  <i data-icon="sparkles"></i>What if?</button
+                ><button
+                  id="tilt"
+                  title="Switch pitch perspective"
+                  aria-label="Switch pitch perspective"
+                >
+                  3D</button
+                ><button
+                  id="focus"
+                  title="Focus pitch"
+                  aria-label="Focus pitch"
+                >
+                  <i data-icon="expand"></i>
+                </button>
+              </div>
+            </div>
+            <div id="stage">
+              <canvas
+                id="field"
+                width="1840"
+                height="1200"
+                aria-label="Pitch replay. Select a player for details."
+              ></canvas>
+              <div id="stamp"></div>
+              <div id="wipe"></div>
+            </div>
+            <div class="row layers">
+              <div id="modes" class="row">
+                <button data-mode="lanes" aria-pressed="true">
+                  <i data-icon="route"></i>Pass lanes
+                </button>
+                <button data-mode="control">
+                  <i data-icon="blend"></i>Control
+                </button>
+                <button data-mode="shape">
+                  <i data-icon="users"></i>Shape
+                </button>
+                <button data-mode="runs">
+                  <i data-icon="move-up-right"></i>Runs
+                </button>
+              </div>
+              <button id="trails" aria-pressed="false">
+                <i data-icon="wind"></i>Trails
+              </button>
+            </div>
+            <div class="row transport">
+              <button id="play" aria-label="Play">
+                <i data-icon="play"></i></button
+              ><button
+                id="reset"
+                aria-label="Return to release"
+                title="Return to release"
+              >
+                <i data-icon="rotate-ccw"></i>
+              </button>
+              <div class="track">
+                <div id="mark"></div>
+                <input
+                  type="range"
+                  id="seek"
+                  aria-label="Replay position"
+                  step=".01"
+                />
+              </div>
+              <output id="offset"></output>
+              <select id="speed" aria-label="Playback speed">
+                <option value=".25">0.25×</option>
+                <option value=".5">0.5×</option>
+                <option value="1" selected>1×</option>
+                <option value="2">2×</option>
+              </select>
+            </div>
+          </section>
+          <aside class="card" id="ranking">
+            <div class="eyebrow">
+              <i data-icon="sparkles"></i> RECEIVER PREDICTION
+            </div>
+            <h2>Who gets the ball?</h2>
+            <div id="passer" class="row"></div>
+            <div class="switch" id="algorithm">
+              <button data-algo="graph" aria-pressed="true">Graph AI</button
+              ><button data-algo="logit">Logit</button
+              ><button data-algo="near">Nearest</button>
+            </div>
+            <div class="row caption">
+              <span>Top candidates</span><span id="column">Model score</span>
+            </div>
             <div id="choices"></div>
             <div id="outcome" role="status"></div>
-            <button id="reveal">Reveal receiver ↗</button>
+            <button class="cta" id="reveal">Reveal receiver</button>
+          </aside>
+        </div>
+        <div id="timeline" class="card">
+          <div class="row">
+            <h3>Match timeline</h3>
+            <div class="legend">
+              <span>Home</span><span>Away</span
+              ><span><i data-icon="circle-dot"></i> Goal</span>
+            </div>
+            <button id="all">
+              All passes <i data-icon="arrow-up-right"></i>
+            </button>
           </div>
-          <div class="panel metrics">
-            <small
-              >HELD-OUT MATCH &nbsp; / &nbsp;
-              <span id="count"></span> PASSES</small
-            >
-            <div class="row" id="scores"></div>
+          <div id="ribbon">
+            <canvas
+              id="strip"
+              aria-label="Pass frequency by 30-second interval"
+            ></canvas>
+            <div id="pins"></div>
+            <div id="cursor"></div>
           </div>
-        </aside>
-      </div>
-      <footer>
-        Tracking &amp; events by
-        <a href="https://github.com/metrica-sports/sample-data"
-          >Metrica Sports ↗</a
-        >
-        · Anonymized sample match
-        <span
-          >Space &nbsp; Play / pause &nbsp; · &nbsp; ← → &nbsp; Change
-          pass</span
+          <div id="ticks" class="row"></div>
+        </div>
+        <div id="note"></div>
+      </article>
+      <article id="match" hidden>
+        <div class="heading row">
+          <h1>Match analysis</h1>
+          <div class="switch" id="side">
+            <button aria-pressed="true">Home</button><button>Away</button>
+          </div>
+        </div>
+        <div class="grid">
+          <section class="card">
+            <div class="boardtop row">
+              <div id="views" class="tools">
+                <button aria-pressed="true">Heatmap</button
+                ><button>Passing network</button><button>Shots</button>
+              </div>
+              <select id="roster" aria-label="Select player"></select>
+            </div>
+            <canvas id="map" width="1840" height="1200"></canvas>
+            <div id="insight"></div>
+          </section>
+          <aside class="card padded" id="summary"></aside>
+        </div>
+        <section class="card padded" id="leaders"></section>
+      </article>
+      <article id="video" hidden>
+        <div class="heading row">
+          <h1>Video lab</h1>
+          <span class="meta">LOCAL INFERENCE &nbsp;/&nbsp; YOLOX</span>
+        </div>
+        <div class="grid">
+          <section class="card" id="footage">
+            <div id="film">
+              <video muted playsinline id="movie"></video
+              ><canvas id="boxes"></canvas>
+              <label id="drop" for="file"
+                ><i data-icon="video"></i>
+                <h2>Bring your own footage</h2>
+                Choose a short, fixed-camera football clip.<br />Video stays on
+                this device.<span class="cta">Select video</span></label
+              >
+            </div>
+            <input id="file" type="file" accept="video/*" hidden />
+            <div class="row filmtools">
+              <button id="moviePlay" disabled>Play</button
+              ><input
+                id="scrub"
+                type="range"
+                step=".01"
+                aria-label="Video position"
+                disabled
+              /><output id="stampTime">00:00</output
+              ><button id="replace">Open file</button>
+            </div>
+            <p id="progress" role="status">
+              For best results use a clear side view with visible pitch
+              markings.
+            </p>
+          </section>
+          <aside class="card padded">
+            <div class="eyebrow">COMPUTER VISION</div>
+            <h2>Track the play</h2>
+            <p>
+              Detect people and possible ball sightings for up to 10 seconds
+              from the current frame. Colors group similar shirts. IDs are
+              temporary.
+            </p>
+            <button class="cta" id="detect" disabled>Analyze clip</button>
+            <div class="row" id="vStats"></div>
+            <h3>Pitch projection</h3>
+            <p id="calmsg">
+              For a fixed camera, pair four pitch landmarks with the same points
+              below.
+            </p>
+            <canvas id="mini" width="920" height="600"></canvas>
+            <div class="row">
+              <button id="cal" disabled>Calibrate</button
+              ><button id="download" disabled>Export JSON</button>
+            </div>
+          </aside>
+        </div>
+      </article>
+      <article id="models" hidden>
+        <div class="heading row">
+          <h1>Model report</h1>
+          <span class="meta">TRAIN 01 &nbsp; / &nbsp; TEST 02</span>
+        </div>
+        <div id="metrics"></div>
+      </article>
+      <footer class="row">
+        <div>
+          Tracking & events by
+          <a href="https://github.com/metrica-sports/sample-data"
+            >Metrica Sports ↗</a
+          >
+        </div>
+        <a
+          href="https://github.com/SiddhantDCT/FCAudience/tree/feature/fcaudience-ai"
+          >View source ↗</a
         >
       </footer>
     </main>
-    <dialog>
-      <form method="dialog"><button aria-label="Close report">✕</button></form>
-      <small>FCAUDIENCE AI &nbsp; / &nbsp; MODEL REPORT</small>
-      <h2>Receiver ranking</h2>
-      <div id="details"></div>
+    <dialog id="modal">
+      <form method="dialog">
+        <button aria-label="Close"><i data-icon="x"></i></button>
+      </form>
+      <div id="body"></div>
     </dialog>
+    <script src="icons.js"></script>
+    <script src="field.js"></script>
+    <script src="analysis.js"></script>
+    <script src="video.js"></script>
+    <script src="sandbox.js"></script>
+    <script src="app.js"></script>
   </body>
 </html>
