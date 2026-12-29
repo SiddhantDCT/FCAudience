@@ -2,7 +2,7 @@
 
 **Pause a football match, pick the next receiver, then move a defender and see how the prediction changes.**
 
-[**Open the live demo**](https://fcaudience-ai.silveryarbor9.chatgpt.site/#replay/165) · [Offline release](https://github.com/SiddhantDCT/FCAudience/releases/latest) · [Run locally](#run-in-one-command) · [Model results](#what-the-model-learned) · [Reproduce](#reproduce-the-experiment) · [Video lab](#analyze-your-own-clip) · [Original extension](extension/)
+[**Open the live demo**](https://fcaudience-ai.silveryarbor9.chatgpt.site/#replay/165) · [29-second walkthrough](docs/demo.mp4) · [Offline release](https://github.com/SiddhantDCT/FCAudience/releases/latest) · [Run locally](#run-in-one-command) · [Model results](#what-the-model-learned) · [Reproduce](#reproduce-the-experiment) · [Video lab](#analyze-your-own-clip) · [Original extension](extension/)
 
 ![FCAudience AI replay, showing three passing options for player 8](docs/replay.webp)
 
@@ -102,6 +102,10 @@ node tests/browser.cjs replay.html
 ```
 
 The browser test also accepts a server running at localhost:4173 when called without an argument. Set TEST_URL to check a hosted build. Set CHROMIUM to a local Chromium executable to use an existing installation. Different hardware and library builds can cause small floating-point differences.
+
+### Packaging a release
+
+The [release workflow](.github/workflows/package.yml) runs on a version tag. Create a draft release for the same tag first. Pushing the tag builds and attaches the standalone HTML, ZIP, demo and SHA-256 checksums to that draft. The workflow leaves publication to the maintainer.
 
 ## Sources and credits
 
