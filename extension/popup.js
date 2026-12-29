@@ -1,6 +1,10 @@
-const API_KEY  = "657f815f1b26a5342fc8a069a6ee8ff1";
+
 const BASE_URL = "https://v3.football.api-sports.io";
-const H        = { "x-apisports-key": API_KEY };
+const H = {};
+function request(url, options) {
+  if (!H["x-apisports-key"]) return Promise.reject(new Error("API key not configured"));
+  return fetch(url, options);
+}
 
 const teamInput        = document.getElementById("teamInput");
 const suggestEl        = document.getElementById("suggestions");
@@ -310,7 +314,7 @@ teamInput.addEventListener("blur", () => setTimeout(hideSuggest, 180));
 
 async function fetchSuggestions(q) {
   try {
-    const res  = await fetch(`${BASE_URL}/teams?search=${encodeURIComponent(q)}`, { headers: H });
+    const res  = await request(`${BASE_URL}/teams?search=${encodeURIComponent(q)}`, { headers: H });
     const data = await res.json();
     showSuggestions(data.response || []);
   } catch { hideSuggest(); }
@@ -348,7 +352,7 @@ async function fetchStandings(teamId, teamName) {
   standingsPanel.classList.remove("hidden");
   try {
     const year = new Date().getFullYear();
-    const res  = await fetch(`${BASE_URL}/standings?team=${teamId}&season=${year}`, { headers: H });
+    const res  = await request(`${BASE_URL}/standings?team=${teamId}&season=${year}`, { headers: H });
     const data = await res.json();
     const leagues = data.response || [];
     if (!leagues.length) {
@@ -567,7 +571,7 @@ let cachedLive = [];
 async function fetchLive() {
   liveEl.innerHTML = '<p class="loading-msg">Fetching live matches...</p>';
   try {
-    const res  = await fetch(`${BASE_URL}/fixtures?live=all`, { headers: H });
+    const res  = await request(`${BASE_URL}/fixtures?live=all`, { headers: H });
     const data = await res.json();
     cachedLive = (data.response || []).length ? data.response : FALLBACK_LIVE;
   } catch {
@@ -616,7 +620,7 @@ async function checkGoalNotifications(liveMatches, favIds) {
 async function fetchUpcoming() {
   upcomingEl.innerHTML = '<p class="loading-msg">Fetching upcoming matches...</p>';
   try {
-    const res  = await fetch(`${BASE_URL}/fixtures?next=20`, { headers: H });
+    const res  = await request(`${BASE_URL}/fixtures?next=20`, { headers: H });
     const data = await res.json();
     cachedUpcoming = (data.response || []).length ? data.response : FALLBACK_UPCOMING;
   } catch {
@@ -642,8 +646,8 @@ async function fetchOther() {
   otherEl.innerHTML = '<p class="loading-msg">Fetching all matches...</p>';
   try {
     const [liveRes, upRes] = await Promise.all([
-      fetch(`${BASE_URL}/fixtures?live=all`, { headers: H }),
-      fetch(`${BASE_URL}/fixtures?next=30`, { headers: H }),
+      request(`${BASE_URL}/fixtures?live=all`, { headers: H }),
+      request(`${BASE_URL}/fixtures?next=30`, { headers: H }),
     ]);
     const [ld, ud] = await Promise.all([liveRes.json(), upRes.json()]);
     const favs   = await getFavs();
@@ -672,6 +676,14 @@ async function refreshAll() {
 }
 
 (async () => {
+  const {apiKey} = await chrome.storage.local.get("apiKey");
+  if (apiKey) H["x-apisports-key"] = apiKey;
+  else {
+    const settings = document.createElement("button");
+    settings.textContent = "Demo data · Set your API-Football key";
+    settings.onclick = () => chrome.runtime.openOptionsPage();
+    document.body.prepend(settings);
+  }
   await renderFavourites();
   await refreshAll();
 })();

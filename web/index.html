@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pass Explorer · FCAudience AI</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <div class="brand">
+          <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#d3fb72" />
+            <path
+              d="M7 26L14 10H30L27 16H18L17 19H24L22 24H14L13 26Z"
+              fill="#132323"
+            /></svg
+          >FCAudience <em>AI</em>
+        </div>
+        <button id="report">Model report ↗</button>
+      </nav>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <small>METRICA SPORTS &nbsp; / &nbsp; GAME 02</small>
+          <h1>Pass explorer</h1>
+        </div>
+        <div class="picker">
+          <button id="prev" aria-label="Previous pass">←</button
+          ><select id="passes" aria-label="Choose pass"></select
+          ><button id="next" aria-label="Next pass">→</button
+          ><button id="random">Shuffle</button>
+        </div>
+      </div>
+      <div class="grid">
+        <section class="board">
+          <div class="row match">
+            <div class="legend"><i></i>Home <i class="away"></i>Away</div>
+            <span id="clock"></span
+            ><label
+              ><input id="routes" type="checkbox" checked /> Pass lanes</label
+            >
+          </div>
+          <canvas
+            width="1808"
+            height="1216"
+            aria-label="Tracking replay of both teams. Dashed lines show the top three ranked options at release."
+          ></canvas>
+          <div class="row player">
+            <button id="play" aria-label="Play replay">▶︎</button
+            ><span id="offset"></span
+            ><input
+              id="seek"
+              aria-label="Replay position"
+              type="range"
+              step=".01"
+            /><select id="speed" aria-label="Playback speed">
+              <option value=".25">0.25×</option>
+              <option value=".5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option></select
+            ><button id="reset">At pass</button>
+          </div>
+        </section>
+        <aside>
+          <div class="panel">
+            <small id="passer"></small>
+            <h2>Who receives it?</h2>
+            <p id="description">
+              The model ranks 10 teammates using their positions and movement at
+              release.
+            </p>
+            <div id="choices"></div>
+            <div id="outcome" role="status"></div>
+            <button id="reveal">Reveal receiver ↗</button>
+          </div>
+          <div class="panel metrics">
+            <small
+              >HELD-OUT MATCH &nbsp; / &nbsp;
+              <span id="count"></span> PASSES</small
+            >
+            <div class="row" id="scores"></div>
+          </div>
+        </aside>
+      </div>
+      <footer>
+        Tracking &amp; events by
+        <a href="https://github.com/metrica-sports/sample-data"
+          >Metrica Sports ↗</a
+        >
+        · Anonymized sample match
+        <span
+          >Space &nbsp; Play / pause &nbsp; · &nbsp; ← → &nbsp; Change
+          pass</span
+        >
+      </footer>
+    </main>
+    <dialog>
+      <form method="dialog"><button aria-label="Close report">✕</button></form>
+      <small>FCAUDIENCE AI &nbsp; / &nbsp; MODEL REPORT</small>
+      <h2>Receiver ranking</h2>
+      <div id="details"></div>
+    </dialog>
+  </body>
+</html>

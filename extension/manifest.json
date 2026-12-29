@@ -1,4 +1,5 @@
 {
+  "options_page": "options.html",
   "manifest_version": 3,
   "name": "FCAudience",
   "version": "4.0",

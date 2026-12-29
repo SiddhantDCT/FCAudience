@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+raw/
+node_modules/
+
+replay.html

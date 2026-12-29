@@ -1,12 +1,15 @@
-const API_KEY  = "657f815f1b26a5342fc8a069a6ee8ff1";
+
 const BASE_URL = "https://v3.football.api-sports.io";
-const HEADERS  = { "x-apisports-key": API_KEY };
+
 
 chrome.alarms.create("refresh", { periodInMinutes: 2 });
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name !== "refresh") return;
   try {
+    const {apiKey} = await chrome.storage.local.get("apiKey");
+    if (!apiKey) return;
+    const HEADERS = { "x-apisports-key": apiKey };
     const res    = await fetch(`${BASE_URL}/fixtures?live=all`, { headers: HEADERS });
     const data   = await res.json();
     const live   = data.response || [];
